@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preservation crate prototype 3D</title>
+<meta name="claude:search" content="An interactive 3D model, with arrow callouts describing each component and its function, of a preservation box prototype: a red plastic crate packed with charcoal lumps and wood shavings around an inner container lined with white fabric, topped with a lid. Drag to orbit, open the lid, cut the model in half or pull the layers apart to see how it is built. Works like a product viewer or cutaway diagram.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f1ea,#15120f);--ink:light-dark(#1d1915,#f1ebe2);--mute:light-dark(#6b6157,#a99d8f);--red:#c8231b;--tan:#e2c48d;--stage:light-dark(#e4ddd1,#2a241f);--stage2:light-dark(#cfc5b6,#1b1714);--line:light-dark(#d8cfc2,#3a322b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--red);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;padding-block:22px 18px}
+header h1{font-size:clamp(28px,5vw,44px)}
+header p{margin:0;max-width:46ch;opacity:.92}
+</style>
+<header><div class="wrap">
+  <h1>Preservation crate prototype</h1>
+  <p>Red crate, charcoal and wood shavings packed around a fabric-lined inner container, with a lid on top.</p>
+</div></header>
+
+<style>
+.stage{position:relative;height:min(80vh,720px);min-height:440px;background:radial-gradient(ellipse at 50% 35%,var(--stage),var(--stage2));overflow:hidden;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+.hint{position:absolute;left:14px;bottom:12px;font-size:13px;color:var(--mute);pointer-events:none}
+.lbl{position:absolute;left:0;top:0;width:clamp(150px,19vw,232px);pointer-events:none;background:var(--bg);color:var(--ink);padding:9px 11px;border-radius:10px;box-shadow:0 3px 12px #0003;transition:opacity .2s}
+.lbl b{display:flex;gap:7px;align-items:center;font-size:14px;line-height:1.2}
+.lbl i{width:11px;height:11px;border-radius:50%;flex:none;border:1px solid #0004}
+.lbl span{display:block;font-size:13px;line-height:1.35;color:var(--mute);margin-top:4px}
+.compact .lbl{width:auto;max-width:140px;padding:6px 9px}.compact .lbl span{display:none}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .2s}
+#lines polyline{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.labels-off .lbl,.labels-off #lines{opacity:0}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
+</style>
+<div class="stage" id="stage">
+  <div class="load" id="load">Loading 3D model…</div>
+  <svg id="lines"><defs><marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--ink)"/></marker></defs></svg>
+  <div id="lbls"></div>
+  <div class="hint">Drag to rotate · scroll or pinch to zoom · right-drag to pan</div>
+</div>
+
+<style>
+.bar{border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px;padding-block:14px}
+.bar button{font:600 15px Archivo,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.bar .sp{flex:1}
+</style>
+<div class="bar"><div class="wrap">
+  <button id="bLid" aria-pressed="true">Lid open</button>
+  <button id="bCut" aria-pressed="false">Cutaway</button>
+  <button id="bExp" aria-pressed="false">Pull layers apart</button>
+  <button id="bLbl" aria-pressed="true">Callouts</button>
+  <span class="sp"></span>
+  <button id="bHome" aria-pressed="false">Reset view</button>
+</div></div>
+
+<style>
+.layers{padding-block:34px 44px}
+.layers h2{font-size:clamp(24px,3.4vw,32px);margin-bottom:6px}
+.layers>p{color:var(--mute);margin:0 0 22px}
+.rows{display:grid;gap:0}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line);align-items:start}
+.row b{display:block;font-size:17px}
+.row span{color:var(--mute)}
+.sw{width:44px;height:44px;border-radius:10px;border:1px solid #0002}
+.note{margin-top:18px;font-size:13px;color:var(--mute)}
+</style>
+<section class="wrap layers">
+  <h2>Components and what they do</h2>
+  <p>Listed from the outside in. Use Cutaway or Pull layers apart above to see each one.</p>
+  <div class="rows" id="rows"></div>
+  <p class="note">Sizes are estimated from the photo: crate about 60 × 40 × 22 cm, inner container about 46 × 28 × 15 cm.</p>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const layers=[
+  ['Lid','#a81d16','Closes the box. Blocks sun and heat, keeps out dust and pests, and holds the cooler air inside.'],
+  ['Red plastic crate','#c8231b','Outer shell that holds every layer in place. Its slotted sides let air flow through the packing.'],
+  ['Charcoal lumps','#1d1d20','Porous filler around and under the container. Insulates, absorbs excess moisture and odors, and can cool the box by evaporation when moistened.'],
+  ['Wood shavings','#e2c48d','Fills the gaps between charcoal lumps. Adds insulation, cushions the inner container and holds moisture.'],
+  ['Inner container','#cfd3d7','Storage compartment for the farm produce, kept separate from the packing.'],
+  ['White fabric lining','#f4f4f6','Breathable cover over the inner container. Keeps charcoal dust and shavings off the produce while letting air through.']
+];
+document.getElementById('rows').innerHTML=layers.map(l=>`<div class="row"><div class="sw" style="background:${l[1]}"></div><div><b>${l[0]}</b><span>${l[2]}</span></div></div>`).join('');
+
+const stage=document.getElementById('stage');
+if(!window.THREE){document.getElementById('load').textContent='The 3D library could not load. Try refreshing.';}
+else{
+document.getElementById('load').remove();
+const T=THREE;
+const R=new T.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+R.outputEncoding=T.sRGBEncoding;R.localClippingEnabled=true;
+stage.prepend(R.domElement);
+const S=new T.Scene();
+const cam=new T.PerspectiveCamera(38,1,1,2000);
+const ctr=new T.OrbitControls(cam,R.domElement);
+ctr.enableDamping=true;ctr.maxPolarAngle=Math.PI*0.495;ctr.minDistance=35;ctr.maxDistance=300;
+
+S.add(new T.HemisphereLight(0xffffff,0x6b5a48,0.75));
+const sun=new T.DirectionalLight(0xffffff,0.85);
+sun.position.set(45,90,40);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-70,right:70,top:70,bottom:-70,near:10,far:250});
+sun.shadow.bias=-0.0005;S.add(sun);
+const fill=new T.DirectionalLight(0xfff1e0,0.3);fill.position.set(-50,30,-30);S.add(fill);
+
+// seeded random
+let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const rr=(a,b)=>a+(b-a)*rnd();
+const noise=(x,y,s)=>Math.sin(x*0.55+s)*Math.cos(y*0.8+s*2)*0.5+Math.sin(x*1.7+y*1.3+s)*0.3+Math.sin(x*4.1-y*3.3+s*3)*0.12;
+
+const clip=new T.Plane(new T.Vector3(0,0,-1),100);
+const cp=[clip];
+const M=(o)=>new T.MeshStandardMaterial(Object.assign({clippingPlanes:cp,clipShadows:true,side:T.DoubleSide},o));
+const shadow=m=>{m.castShadow=true;m.receiveShadow=true;return m};
+
+// ---- bench (not clipped)
+const wood=new T.MeshStandardMaterial({color:0x4a3324,roughness:0.85});
+for(let z=-66;z<=66;z+=11){const s=new T.Mesh(new T.BoxGeometry(170,3,9.4),wood);s.position.set(0,-1.5,z);s.receiveShadow=true;S.add(s);}
+
+// ---- crate
+const L=60,W=40,H=22;
+const red=M({color:0xc8231b,roughness:0.5});
+function gridTex(len){
+  const s=10,c=document.createElement('canvas');c.width=Math.round(len*s);c.height=H*s;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  const cell=2.2,gap=1.55;
+  for(let cx=3,i=0;cx<len-3-gap;cx+=cell,i++){
+    if(i%9==8)continue;
+    for(let cy=4.2,j=0;cy<H-2.2;cy+=cell,j++){if(j==3)continue;x.clearRect(cx*s,cy*s,gap*s,gap*s);}
+  }
+  const t=new T.CanvasTexture(c);t.anisotropy=4;return t;
+}
+const crate=new T.Group();S.add(crate);
+[[L,0,W/2,0],[L,0,-W/2,Math.PI],[W,L/2,0,Math.PI/2],[W,-L/2,0,-Math.PI/2]].forEach(([len,x,z,ry])=>{
+  const m=new T.Mesh(new T.PlaneGeometry(len,H),M({color:0xc8231b,roughness:0.5,map:gridTex(len),alphaTest:0.5}));
+  m.position.set(x,H/2,z);m.rotation.y=ry;crate.add(shadow(m));
+});
+const box=(w,h,d,x,y,z,mat)=>{const m=shadow(new T.Mesh(new T.BoxGeometry(w,h,d),mat));m.position.set(x,y,z);return m};
+crate.add(box(L+1.6,3,1.4,0,H-1.5,W/2+0.3,red),box(L+1.6,3,1.4,0,H-1.5,-W/2-0.3,red),box(1.4,3,W+1.6,L/2+0.3,H-1.5,0,red),box(1.4,3,W+1.6,-L/2-0.3,H-1.5,0,red));
+crate.add(box(L+1.2,1.6,1.2,0,0.8,W/2+0.2,red),box(L+1.2,1.6,1.2,0,0.8,-W/2-0.2,red),box(1.2,1.6,W+1.2,L/2+0.2,0.8,0,red),box(1.2,1.6,W+1.2,-L/2-0.2,0.8,0,red));
+[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([a,b])=>crate.add(box(3.2,H,3.2,a*(L/2-0.6),H/2,b*(W/2-0.6),red)));
+crate.add(box(L,0.8,W,0,0.4,0,red));
+
+// ---- liner group: inner container + fabric
+const liner=new T.Group();S.add(liner);
+const IX=23,IZ=14,Y0=7,Y1=21.5,ID=Y1-Y0;
+const cont=M({color:0xcfd3d7,roughness:0.7});
+const o=0.8;
+liner.add(box(0.5,ID,2*IZ+2*o+0.5,IX+o,Y0+ID/2,0,cont),box(0.5,ID,2*IZ+2*o+0.5,-IX-o,Y0+ID/2,0,cont),box(2*IX+2*o,ID,0.5,0,Y0+ID/2,IZ+o,cont),box(2*IX+2*o,ID,0.5,0,Y0+ID/2,-IZ-o,cont),box(2*IX+2*o,0.5,2*IZ+2*o,0,Y0-0.6,0,cont));
+
+// smudged fabric texture
+const fc=document.createElement('canvas');fc.width=fc.height=512;
+{const x=fc.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,512,512);
+ for(let i=0;i<70;i++){x.fillStyle=`rgba(40,40,55,${rr(0.02,0.08)})`;x.beginPath();x.ellipse(rr(0,512),rr(0,512),rr(6,60),rr(3,18),rr(0,3),0,7);x.fill();}
+ x.strokeStyle='rgba(30,30,45,.12)';for(let i=0;i<40;i++){x.lineWidth=rr(1,3);x.beginPath();const a=rr(0,512),b=rr(0,512);x.moveTo(a,b);x.quadraticCurveTo(a+rr(-60,60),b+rr(-60,60),a+rr(-90,90),b+rr(-90,90));x.stroke();}}
+const ftex=new T.CanvasTexture(fc);ftex.encoding=T.sRGBEncoding;
+const fab=M({color:0xf6f6f8,roughness:0.95,map:ftex});
+
+function cloth(w,h,sx,sy,amp,s){const g=new T.PlaneGeometry(w,h,sx,sy),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setZ(i,noise(x*0.6,y*0.4,s)*amp*(0.4+0.6*Math.abs(Math.sin(y*0.15+s))));}
+  g.computeVertexNormals();return g}
+[[2*IX,IZ,0,0,1],[2*IX,-IZ,Math.PI,0,2],[2*IZ,IX,Math.PI/2,1,3],[2*IZ,-IX,-Math.PI/2,1,4]].forEach(([w,d,ry,side,s])=>{
+  const m=new T.Mesh(cloth(w,ID,36,14,0.45,s),fab);
+  if(side)m.position.set(d,Y0+ID/2,0);else m.position.set(0,Y0+ID/2,d);
+  m.rotation.y=ry;liner.add(shadow(m));
+});
+{const g=new T.PlaneGeometry(2*IX,2*IZ,30,18),p=g.attributes.position;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setZ(i,-0.9*(1-(x/IX)**2)*(1-(y/IZ)**2)+noise(x,y,9)*0.25);}
+ g.computeVertexNormals();const m=new T.Mesh(g,fab);m.rotation.x=-Math.PI/2;m.position.y=Y0;liner.add(shadow(m));}
+// fabric folded over rim (mitred skirt)
+const Dk=5;
+[[0,1,1,0,IZ,IX],[0,-1,-1,0,IZ,IX],[1,0,0,-1,IX,IZ],[-1,0,0,1,IX,IZ]].forEach(([nx,nz,tx,tz,d0,e],k)=>{
+  const g=new T.PlaneGeometry(1,1,40,8),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const u=p.getX(i)*2,v=p.getY(i)+0.5;
+    const dd=d0+0.4+v*Dk,tt=u*(e+0.4+v*Dk);
+    const X=nx*dd+tx*tt,Z=nz*dd+tz*tt;
+    const Y=Y1+0.5+0.45*Math.sin(v*Math.PI*0.9)-1.5*v*v+noise(X*0.9,Z*0.9,k+3)*0.55*(0.3+v);
+    p.setXYZ(i,X,Y,Z);}
+  g.computeVertexNormals();liner.add(shadow(new T.Mesh(g,fab)));
+});
+
+// ---- charcoal
+const coalMat=M({color:0x1c1c1f,roughness:0.92,metalness:0.08,flatShading:true});
+const coalGeos=[0,1,2].map(n=>{const g=new T.DodecahedronGeometry(1,n==2?1:0),p=g.attributes.position;
+  const key=new Map();
+  for(let i=0;i<p.count;i++){const k=p.getX(i).toFixed(3)+p.getY(i).toFixed(3)+p.getZ(i).toFixed(3);if(!key.has(k))key.set(k,rr(0.75,1.2));const f=key.get(k);p.setXYZ(i,p.getX(i)*f,p.getY(i)*f,p.getZ(i)*f);}
+  g.computeVertexNormals();return g});
+const inPack=(x,y,z,r,top)=>Math.abs(x)<L/2-1.2-r*0.7&&Math.abs(z)<W/2-1.2-r*0.7&&y>1+r*0.6&&y<top&&(Math.abs(x)>IX+o+0.6+r*0.6||Math.abs(z)>IZ+o+0.6+r*0.6||y<Y0-0.9-r*0.6);
+const dummy=new T.Object3D();
+const coal=coalGeos.map(g=>{const m=new T.InstancedMesh(g,coalMat,220);m.castShadow=m.receiveShadow=true;S.add(m);return m});
+const cnt=[0,0,0];
+for(let a=0;a<40000&&cnt.some(c=>c<220);a++){
+  const r=rr(1.2,2.3),x=rr(-30,30),y=rr(1,20),z=rr(-20,20);
+  if(!inPack(x,y,z,r,18.8))continue;
+  const k=a%3;if(cnt[k]>=220)continue;
+  dummy.position.set(x,y,z);dummy.rotation.set(rr(0,6),rr(0,6),rr(0,6));dummy.scale.set(r*rr(0.8,1.3),r*rr(0.6,1),r*rr(0.8,1.2));dummy.updateMatrix();
+  coal[k].setMatrixAt(cnt[k]++,dummy.matrix);
+}
+coal.forEach((m,k)=>{m.count=cnt[k];m.instanceMatrix.needsUpdate=true});
+
+// ---- wood shavings
+const shavMat=M({color:0xffffff,roughness:0.85});
+const NS=1100,shav=new T.InstancedMesh(new T.TorusGeometry(0.75,0.1,3,10,Math.PI*1.3),shavMat,NS);
+shav.castShadow=true;shav.receiveShadow=true;S.add(shav);
+const c1=new T.Color(0xead29c),c2=new T.Color(0xcfa565),cc=new T.Color();
+let ns=0;
+for(let a=0;a<60000&&ns<NS;a++){
+  let x,y,z;const kind=rnd();
+  if(kind<0.06){x=rr(-48,48);z=rr(-34,34);y=0.15;if(Math.abs(x)<L/2+1&&Math.abs(z)<W/2+1)continue;}
+  else{x=rr(-30,30);z=rr(-20,20);y=kind<0.6?rr(17.5,21.2):rr(2,18);if(!inPack(x,y,z,0.6,21.3))continue;}
+  dummy.position.set(x,y,z);dummy.rotation.set(kind<0.06?Math.PI/2+rr(-0.3,0.3):rr(0,6),rr(0,6),rr(0,6));const s=rr(0.7,1.6);dummy.scale.set(s,s,s*rr(1,2));dummy.updateMatrix();
+  shav.setMatrixAt(ns,dummy.matrix);shav.setColorAt(ns,cc.copy(c1).lerp(c2,rnd()));ns++;
+}
+shav.count=ns;shav.instanceMatrix.needsUpdate=true;if(shav.instanceColor)shav.instanceColor.needsUpdate=true;
+
+// ---- lid (hinged at back edge)
+const lidPivot=new T.Group();lidPivot.position.set(0,H,-W/2-0.9);S.add(lidPivot);
+const lidMat=M({color:0xa81d16,roughness:0.45});
+const lid=new T.Group();lid.position.set(0,0,W/2+0.9);lidPivot.add(lid);
+lid.add(box(L+3,1.4,W+3,0,0.7,0,lidMat),box(L+3,2.2,0.8,0,-0.4,W/2+1.1,lidMat),box(L+3,2.2,0.8,0,-0.4,-W/2-1.1,lidMat),box(0.8,2.2,W+3,L/2+1.1,-0.4,0,lidMat),box(0.8,2.2,W+3,-L/2-1.1,-0.4,0,lidMat));
+for(let i=-2;i<=2;i++)lid.add(box(0.6,0.6,W-4,i*11,1.65,0,lidMat));
+lid.add(box(14,1.2,3,0,1.9,W/2-3,lidMat));
+
+// ---- callouts
+const anchors=[[lid,new T.Vector3(0,2.5,4)],[crate,new T.Vector3(L/2,8,6)],[S,new T.Vector3(L/2-4,17,-W/2+3)],[S,new T.Vector3(-L/2+3,20.5,-12)],[liner,new T.Vector3(-IX-o,Y0+4,IZ*0.2)],[liner,new T.Vector3(IX*0.35,Y0+0.2,-IZ*0.3)]];
+const lblBox=document.getElementById('lbls'),svg=document.getElementById('lines');
+const lbls=layers.map(l=>{const d=document.createElement('div');d.className='lbl';d.innerHTML=`<b><i style="background:${l[1]}"></i>${l[0]}</b><span>${l[2]}</span>`;lblBox.append(d);return d});
+const paths=layers.map(()=>{const p=document.createElementNS('http://www.w3.org/2000/svg','polyline');p.setAttribute('marker-end','url(#arw)');svg.append(p);return p});
+const v=new T.Vector3();
+function placeLabels(w,h){
+  stage.classList.toggle('compact',w<720);
+  const pad=12,gap=8;
+  const pts=anchors.map(([ob,p])=>{v.copy(p);ob.localToWorld(v);v.project(cam);return{x:(v.x*0.5+0.5)*w,y:(-v.y*0.5+0.5)*h,ok:v.z<1}});
+  const idx=[0,1,2,3,4,5].sort((a,b)=>pts[a].x-pts[b].x);
+  [idx.slice(0,3),idx.slice(3)].forEach((side,sd)=>{
+    side.sort((a,b)=>pts[a].y-pts[b].y);
+    const hs=side.map(i=>lbls[i].offsetHeight),ws=side.map(i=>lbls[i].offsetWidth);
+    const tops=side.map((i,k)=>pts[i].y-hs[k]/2);
+    let y=pad;tops.forEach((t,k)=>{tops[k]=Math.max(t,y);y=tops[k]+hs[k]+gap});
+    let bt=h-pad-26;for(let k=tops.length-1;k>=0;k--){tops[k]=Math.min(tops[k],bt-hs[k]);bt=tops[k]-gap}
+    side.forEach((i,k)=>{
+      const x=sd?w-pad-ws[k]:pad,P=pts[i],d=lbls[i];
+      d.style.transform=`translate(${x}px,${tops[k]}px)`;
+      const ex=sd?x:x+ws[k],ey=tops[k]+Math.min(hs[k]/2,16),el=ex+(sd?-18:18);
+      paths[i].setAttribute('points',`${ex},${ey} ${el},${ey} ${P.x.toFixed(1)},${P.y.toFixed(1)}`);
+      d.style.visibility=paths[i].style.visibility=P.ok?'':'hidden';
+    });
+  });
+}
+
+// ---- view + state
+const home=new T.Vector3(84,72,110);
+function goHome(){const a=stage.clientWidth/stage.clientHeight;cam.position.copy(home).multiplyScalar(Math.max(1,1.3/a));ctr.target.set(0,9,0);ctr.update();}
+function size(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+const ro=new ResizeObserver(size);ro.observe(stage);size();goHome();
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const st={lid:1,cut:0,exp:0},tg={lid:1,cut:0,exp:0};
+const btn=(id,key,on,off)=>{const b=document.getElementById(id);b.addEventListener('click',()=>{tg[key]=tg[key]?0:1;b.setAttribute('aria-pressed',!!tg[key]);if(on)b.textContent=tg[key]?on:off;});};
+btn('bLid','lid','Lid open','Lid closed');btn('bCut','cut');btn('bExp','exp');
+document.getElementById('bLbl').addEventListener('click',e=>{const on=stage.classList.toggle('labels-off');e.currentTarget.setAttribute('aria-pressed',!on);});
+document.getElementById('bHome').addEventListener('click',goHome);
+
+function frame(){
+  const moving=Math.abs(tg.exp-st.exp)>0.002;
+  for(const k in st)st[k]=reduce?tg[k]:st[k]+(tg[k]-st[k])*0.1;
+  if(moving){const ty=9+14*tg.exp,dy=reduce?ty-ctr.target.y:(ty-ctr.target.y)*0.1;ctr.target.y+=dy;cam.position.y+=dy;}
+  lidPivot.rotation.x=-1.78*st.lid;
+  lidPivot.position.y=H+23*st.exp;
+  liner.position.y=15*st.exp;
+  clip.constant=st.cut>0.001?60-60*Math.min(1,st.cut*1.02):100;
+  ctr.update();R.render(S,cam);
+  placeLabels(stage.clientWidth,stage.clientHeight);
+  requestAnimationFrame(frame);
+}
+frame();
+}
+}
+</script>
+</body>
+</html>
